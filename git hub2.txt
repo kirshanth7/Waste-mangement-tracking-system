@@ -1,0 +1,71 @@
+#define trigPin 9
+#define echoPin 10
+
+long duration;
+float binHeight = 0;
+int lastPrintedPct = -1;   // what we last sent to Serial
+bool alertShown = false;   // so 80% alert fires just once
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  Serial.println("🚀 Waste Management Tracker Starting…");
+}
+
+void loop() {
+  // 1) Measure bin height once, assuming it's empty
+  if (binHeight == 0) {
+    Serial.println("🔍 Measuring empty bin height…");
+    delay(1000);
+    binHeight = getAverageDistance();
+    Serial.print("✅ Bin height is ");
+    Serial.print(binHeight, 1);
+    Serial.println(" cm");
+    delay(2000);
+    return;
+  }
+
+  // 2) Measure current distance to waste, compute fill percentage
+  float dist = getAverageDistance();
+  if (dist > binHeight) dist = binHeight;
+  float fillLevel = binHeight - dist;
+  int pct = round((fillLevel / binHeight) * 100);
+
+  // 3) Only print when pct actually changes
+  if (pct != lastPrintedPct) {
+    Serial.print("🗑️ Fill level: ");
+    Serial.print(pct);
+    Serial.println("%");
+    lastPrintedPct = pct;
+
+    // 4) One‑time 80%+ alert
+    if (pct >= 80 && !alertShown) {
+      Serial.println("🚨 ALERT: ≥80% full — please clean!");
+      alertShown = true;
+    }
+  }
+
+  delay(3000);
+}
+
+// average of 5 quick measurements to smooth out noise
+float getAverageDistance() {
+  float sum = 0;
+  for (int i = 0; i < 5; i++) {
+    sum += measureDistance();
+    delay(50);
+  }
+  return sum / 5.0;
+}
+
+// single ultrasonic ping
+float measureDistance() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  duration = pulseIn(echoPin, HIGH, 30000); // 30 ms timeout
+  return (duration * 0.0343) / 2.0;
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dustbin Level Monitor</title>
+  <style>
+    body { font-family: Arial; margin: 20px; }
+    button { padding: 10px 20px; font-size: 16px; }
+    pre { background: #f0f0f0; padding: 20px; border-radius: 10px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Dustbin Level Monitor</h1>
+  <button onclick="connectSerial()">Connect to Arduino</button>
+  <pre id="output">Waiting for data...</pre>
+
+  <script>
+    let port;
+    let reader;
+    const output = document.getElementById('output');
+
+    async function connectSerial() {
+      try {
+        output.textContent = "Connecting...";
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+
+        const decoder = new TextDecoderStream();
+        const readableStreamClosed = port.readable.pipeTo(decoder.writable);
+        reader = decoder.readable.getReader();
+
+        output.textContent = "Connected. Waiting for data...\n";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) output.textContent += value;
+        }
+      } catch (err) {
+        console.error(err);
+        output.textContent = "❌ Error: " + err;
+      }
+    }
+  </script>
+</body>
+</html>
